@@ -715,15 +715,15 @@ QWidget* SettingsDialog::createAboutTab()
         linksLayout->addWidget(btn);
     };
     
-    addLink(tr("Website"), "https://blackbrowser.example.com");
-    addLink(tr("GitHub Repository"), "https://github.com/black-browser/black");
-    addLink(tr("Report an Issue"), "https://github.com/black-browser/black/issues");
-    addLink(tr("Privacy Policy"), "https://blackbrowser.example.com/privacy");
-    addLink(tr("License"), "https://github.com/black-browser/black/blob/main/LICENSE");
-    
+    addLink(tr("GitHub Repository"), "https://github.com/AnkarIIT/BLACK");
+    addLink(tr("Report an Issue"), "https://github.com/AnkarIIT/BLACK/issues");
+    addLink(tr("Privacy Policy"), "https://github.com/AnkarIIT/BLACK/blob/main/PRIVACY.md");
+    addLink(tr("Terms & Conditions"), "https://github.com/AnkarIIT/BLACK/blob/main/TERMS.md");
+    addLink(tr("License"), "https://github.com/AnkarIIT/BLACK/blob/main/LICENSE");
+
     layout->addWidget(linksGroup);
-    
-    QLabel* copyright = new QLabel(tr("© 2024 BLACK Browser Project. Licensed under MIT."));
+
+    QLabel* copyright = new QLabel(tr("\u00A9 2024-2026 BLACK Browser Project. Licensed under MIT."));
     copyright->setAlignment(Qt::AlignCenter);
     layout->addWidget(copyright);
     

@@ -333,3 +333,11 @@ $env:PATH += ";C:\Qt\6.8.0\msvc2022_64\bin"
 
 - [Three.js](https://threejs.org) and [GSAP](https://greensock.com/gsap/) for the onboarding cinematics.
 - Chromium / Qt WebEngine for the rendering engine.
+
+---
+
+## License & Policies
+
+- [LICENSE](LICENSE) - MIT License.
+- [PRIVACY.md](PRIVACY.md) - Privacy Policy.
+- [TERMS.md](TERMS.md) - Terms and Conditions.
