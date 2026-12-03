@@ -157,7 +157,7 @@ jobs:
     - name: Install Qt
       uses: jurplel/install-qt-action@v4.5.0
       with:
-        version: 6.5.3
+        version: 6.8.3
         host: windows
         target: desktop
         arch: win64_msvc2022_64
@@ -166,7 +166,7 @@ jobs:
         cache: true
     - name: Configure CMake
       run: |
-        cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$env:GITHUB_WORKSPACE/../Qt/6.5.3/msvc2022_64" -DCMAKE_BUILD_TYPE=Release
+        cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$env:GITHUB_WORKSPACE/../Qt/6.8.3/msvc2022_64" -DCMAKE_BUILD_TYPE=Release
     - name: Build
       run: cmake --build build --config Release --parallel $env:NUMBER_OF_PROCESSORS
     - name: Run Tests
