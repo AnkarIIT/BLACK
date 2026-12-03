@@ -56,9 +56,15 @@ endforeach()
 add_library(black_testlib STATIC ${BLACK_TESTLIB_SOURCES})
 
 # BrowserWindow tests load the same qrc:/ internal pages as the application.
+# FILE paths are resolved relative to this directory, so make them absolute;
+# BASE keeps their resource aliases identical to the application target.
+set(BLACK_TEST_RESOURCE_FILES "")
+foreach(resource IN LISTS BLACK_RESOURCE_FILES)
+    list(APPEND BLACK_TEST_RESOURCE_FILES "${CMAKE_CURRENT_SOURCE_DIR}/../${resource}")
+endforeach()
 qt_add_resources(black_testlib "resources" PREFIX "/"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/.."
-    FILES ${BLACK_RESOURCE_FILES}
+    FILES ${BLACK_TEST_RESOURCE_FILES}
 )
 
 target_link_libraries(black_testlib PUBLIC
