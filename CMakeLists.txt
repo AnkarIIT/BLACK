@@ -181,10 +181,6 @@ set(BLACK_SOURCES
     PermissionsBridge.h
     DownloadManager.cpp
     DownloadManager.h
-    EnhancedDownloadManager.cpp
-    EnhancedDownloadManager.h
-    M3U8Parser.cpp
-    M3U8Parser.h
     UpdateChecker.cpp
     UpdateChecker.h
     TabManager.cpp
@@ -247,33 +243,34 @@ set(BLACK_SOURCES
     AdvancedSecurity.h
     VideoDownloader.cpp
     VideoDownloader.h
-    EnhancedDownloadManager.cpp
-    EnhancedDownloadManager.h
-    M3U8Parser.cpp
-    M3U8Parser.h
-    SettingsDialog.cpp
-    SettingsDialog.h
     )
+
+# EnhancedDownloadManager, its legacy global M3U8Parser, and SettingsDialog are
+# unfinished and are not wired into the application. The active implementations
+# are DownloadManager and VideoDownloader (which has its own tested parser).
 
 qt_add_executable(BLACK ${BLACK_SOURCES})
 
+set(BLACK_RESOURCE_FILES
+    onboarding_experience.html
+    vendor/three.min.js
+    vendor/gsap.min.js
+    startpage_enhanced.html
+    bookmarks.html
+    history.html
+    settings.html
+    features.html
+    privacyreport.html
+    safebrowsing_warning.html
+    crash.html
+    chrome-theme.css
+    responsive.css
+    app.png
+)
+
 qt_add_resources(BLACK "resources" PREFIX "/" BASE "${CMAKE_CURRENT_SOURCE_DIR}"
-    FILES
-        onboarding_experience.html
-        vendor/three.min.js
-        vendor/gsap.min.js
-        startpage_enhanced.html
-        bookmarks.html
-        history.html
-        settings.html
-        features.html
-        privacyreport.html
-        safebrowsing_warning.html
-        crash.html
-        chrome-theme.css
-        responsive.css
-        app.png
-    )
+    FILES ${BLACK_RESOURCE_FILES}
+)
 
 target_link_libraries(BLACK PRIVATE
     Qt6::Core
