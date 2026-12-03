@@ -123,7 +123,8 @@ test.describe('start page', () => {
         { url: 'https://example.com', title: '<img src=x onerror="window.__xss=1">' },
       ];
       const bookmarks = {
-        json(cb: (s: string) => void) { cb(JSON.stringify(payloads)); },
+        // QWebChannel exposes a Q_PROPERTY as a value, not an invocable method.
+        json: JSON.stringify(payloads),
         changed: noop,
       };
 

@@ -1046,8 +1046,8 @@
                 // Load dynamic favourites from bookmarks
                 const bookmarks = channel.objects.bookmarks;
                 function renderFavourites() {
-                    bookmarks.json(function (json) {
-                        try {
+                    const json = bookmarks.json;
+                    try {
                             const items = JSON.parse(json);
                             const grid = document.getElementById('favoritesGrid');
                             if (!grid) return;
@@ -1107,10 +1107,9 @@
                                 a.appendChild(nameEl);
                                 grid.appendChild(a);
                             });
-                        } catch (e) {
-                            console.error('Failed to parse bookmarks:', e);
-                        }
-                    });
+                    } catch (e) {
+                        console.error('Failed to parse bookmarks:', e);
+                    }
                 }
                 // Initial render
                 renderFavourites();

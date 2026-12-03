@@ -1,4 +1,4 @@
-﻿#include "BrowserWindow.h"
+#include "BrowserWindow.h"
 #include "ChromeLayer.h"
 #include "SafariWebView.h"
 #include "SafariWebPage.h"
@@ -360,7 +360,7 @@ static const QString kPasswordHandlerScript = QStringLiteral(
     "if(d&&d.set){d.set.call(el,v);}else{el.value=v;}"
     "el.dispatchEvent(new Event('input',{bubbles:true}));"
     "el.dispatchEvent(new Event('change',{bubbles:true}));};"
-    "var NS=[];var loadNS=function(){ps.neverSaveJson(function(s){try{NS=JSON.parse(s||'[]');}catch(e){NS=[];}});};"
+    "var NS=[];var loadNS=function(){try{NS=JSON.parse(ps.neverSaveJson||'[]');}catch(e){NS=[];}};"
     "loadNS();ps.changed.connect(loadNS);"
     "var neverSaveHost=function(){for(var i=0;i<NS.length;i++){if(NS[i]===HOST)return true;}return false;};"
     "var findLoginForm=function(){var fs=document.forms;for(var i=0;i<fs.length;i++){if(isLoginForm(fs[i]))return fs[i];}return null;};"
@@ -644,7 +644,7 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent)
     #include "version.h"
 
 m_updateChecker = new UpdateChecker(QStringLiteral(BLACK_VERSION_STRING),
-                                        QUrl(QStringLiteral("https://api.github.com/repos/black-browser/black/releases/latest")),
+                                        QUrl(QStringLiteral("https://api.github.com/repos/AnkarIIT/BLACK/releases/latest")),
                                         this);
     m_webChannel->registerObject(QStringLiteral("passwords"), m_passwords);
     m_webChannel->registerObject(QStringLiteral("extensions"), m_extensions);

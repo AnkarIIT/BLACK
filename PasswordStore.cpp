@@ -214,6 +214,9 @@ void PasswordStore::setNeverSave(const QString &host, bool neverSave)
         if (doc.isArray())
             array = doc.array();
     }
+    // The read handle must be closed before QSaveFile atomically replaces the
+    // file on Windows; otherwise the replacement fails with sharing/access errors.
+    file.close();
     if (neverSave) {
         for (const QJsonValue &v : array) {
             if (v.toString() == h) {

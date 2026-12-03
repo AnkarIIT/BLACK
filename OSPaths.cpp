@@ -4,17 +4,16 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QTemporaryFile>
+#include <QSaveFile>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QDesktopServices>
 #include <QUrl>
 #include <QByteArray>
+#include <QDebug>
 #include <QtGlobal>
 
-#if defined(Q_OS_WIN)
-#include <windows.h>
-#include <io.h>
-#else
+#if !defined(Q_OS_WIN)
 #include <fcntl.h>
 #include <unistd.h>
 #endif
@@ -107,13 +106,30 @@ bool OSPaths::writeFileAtomic(const QString &filePath, const QByteArray &data,
     if (!QDir().mkpath(info.absolutePath()))
         return false;
 
-    // The temp file must be unique AND exclusive. A fixed "<name>.tmp" lets
-    // two ShelfStore instances (the app keeps several: bookmarks, history,
-    // reading list, plus per-window stores) interleave their writes into one
-    // temp file and then both rename it over the destination - silently
-    // corrupting bookmarks/history. QTemporaryFile also opens with O_EXCL,
-    // which closes the symlink-following window that WriteOnly|Truncate had:
-    // a planted "<name>.tmp" symlink could otherwise redirect the write.
+#if defined(Q_OS_WIN)
+    // QSaveFile owns the platform-specific temp-file close/rename sequence.
+    // In particular, it avoids the CRT-descriptor/Win32-HANDLE mismatch and
+    // sharing violations caused by renaming a QTemporaryFile directly.
+    QSaveFile file(filePath);
+    if (permissions)
+        file.setPermissions(permissions);
+    if (!file.open(QIODevice::WriteOnly)) {
+        qWarning() << "Failed to open temporary file for" << filePath << file.errorString();
+        return false;
+    }
+    if (file.write(data) != data.size() || !file.flush()) {
+        qWarning() << "Failed to write temporary file for" << filePath << file.errorString();
+        file.cancelWriting();
+        return false;
+    }
+    if (!file.commit()) {
+        qWarning() << "Failed to replace file atomically" << filePath << file.errorString();
+        return false;
+    }
+    return true;
+#else
+    // The temp file must be unique AND exclusive. QTemporaryFile opens with
+    // O_EXCL, preventing a planted symlink from redirecting the write.
     QTemporaryFile tmp(info.absolutePath() + QLatin1Char('/')
                        + info.fileName() + QStringLiteral(".XXXXXX"));
     tmp.setAutoRemove(false);
@@ -121,42 +137,16 @@ bool OSPaths::writeFileAtomic(const QString &filePath, const QByteArray &data,
         return false;
 
     const QString tmpPath = tmp.fileName();
-
-    if (tmp.write(data) != data.size()) {
+    if (tmp.write(data) != data.size() || !tmp.flush()) {
         tmp.close();
         QFile::remove(tmpPath);
         return false;
     }
-    if (!tmp.flush()) {
-        tmp.close();
-        QFile::remove(tmpPath);
-        return false;
-    }
-    // Apply the requested mode to the temp file *before* the fsync below, so the
-    // persisted state (and therefore the post-rename destination file) carries
-    // the restrictive permissions instead of the default umask-created ones.
     if (permissions && !tmp.setPermissions(permissions)) {
         tmp.close();
         QFile::remove(tmpPath);
         return false;
     }
-
-#if defined(Q_OS_WIN)
-    // QFileDevice::handle() is a CRT file descriptor, not a Win32 HANDLE.
-    const intptr_t osHandle = _get_osfhandle(tmp.handle());
-    if (osHandle == -1 || !FlushFileBuffers(reinterpret_cast<HANDLE>(osHandle))) {
-        tmp.close();
-        QFile::remove(tmpPath);
-        return false;
-    }
-    tmp.close();
-    if (!MoveFileExW(reinterpret_cast<LPCWSTR>(tmpPath.utf16()),
-                     reinterpret_cast<LPCWSTR>(filePath.utf16()),
-                     MOVEFILE_REPLACE_EXISTING)) {
-        QFile::remove(tmpPath);
-        return false;
-    }
-#else
     if (fsync(tmp.handle()) != 0) {
         tmp.close();
         QFile::remove(tmpPath);
@@ -167,13 +157,14 @@ bool OSPaths::writeFileAtomic(const QString &filePath, const QByteArray &data,
         QFile::remove(tmpPath);
         return false;
     }
-    // Best-effort: persist the rename itself so a crash right after it cannot
-    // resurrect the old (possibly corrupted) file.
+
+    // Best-effort: persist the rename itself so a crash cannot resurrect the
+    // old file after the new contents were flushed.
     const int dirFd = ::open(info.absolutePath().toUtf8().constData(), O_RDONLY);
     if (dirFd >= 0) {
         (void)::fsync(dirFd);
         ::close(dirFd);
     }
-#endif
     return true;
+#endif
 }
