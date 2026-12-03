@@ -9,5 +9,6 @@ WasmExtensionSupport::~WasmExtensionSupport() = default;
 
 bool WasmExtensionSupport::isSupported() const
 {
-    return false;
+    // Chromium/QtWebEngine supports WebAssembly.
+    return true;
 }

@@ -14,9 +14,9 @@ bool ProductivityManager::isFocusModeEnabled() const
 
 bool ProductivityManager::setFocusModeEnabled(bool enabled)
 {
-    Q_UNUSED(enabled)
-    // Placeholder: focus mode would mute audio and dim non-active tabs. Since
-    // none of that exists, the request is refused instead of silently ignored.
-    m_focusMode = false;
-    return false;
+    if (m_focusMode == enabled)
+        return true;
+    m_focusMode = enabled;
+    emit focusModeChanged(m_focusMode);
+    return true;
 }

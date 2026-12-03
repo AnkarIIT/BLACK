@@ -1,5 +1,7 @@
 ﻿#include "TranslationManager.h"
 
+#include <QUrl>
+#include <QUrlQuery>
 #include <QWebEngineView>
 
 TranslationManager::TranslationManager(QObject *parent)
@@ -11,18 +13,47 @@ TranslationManager::~TranslationManager() = default;
 
 void TranslationManager::translatePage(QWebEngineView *view, const QString &targetLanguage)
 {
-    Q_UNUSED(view)
-    Q_UNUSED(targetLanguage)
-    // Placeholder: a real implementation would detect the page language, run
-    // it through a translation model and rewrite the DOM. The page is left
-    // exactly as it was.
+    if (!view)
+        return;
+    const QString lang = targetLanguage.isEmpty() ? m_targetLanguage : targetLanguage;
+    const QUrl current = view->url();
+    if (!current.isValid() || current.scheme().startsWith(QLatin1String("qrc"))
+        || current.scheme().startsWith(QLatin1String("about"))
+        || current.scheme().startsWith(QLatin1String("data"))
+        || current.scheme().startsWith(QLatin1String("black"))) {
+        return;
+    }
+
+    // If already on translate.google.com, update target lang.
+    if (current.host().contains(QLatin1String("translate.google"))) {
+        QUrlQuery q(current);
+        q.removeQueryItem(QStringLiteral("tl"));
+        q.addQueryItem(QStringLiteral("tl"), lang);
+        QUrl updated = current;
+        updated.setQuery(q);
+        view->setUrl(updated);
+        return;
+    }
+
+    QUrl translateUrl(QStringLiteral("https://translate.google.com/translate"));
+    QUrlQuery query;
+    query.addQueryItem(QStringLiteral("sl"), QStringLiteral("auto"));
+    query.addQueryItem(QStringLiteral("tl"), lang);
+    query.addQueryItem(QStringLiteral("u"), current.toString(QUrl::FullyEncoded));
+    translateUrl.setQuery(query);
+    view->setUrl(translateUrl);
 }
 
 QStringList TranslationManager::availableLanguages() const
 {
-    // Placeholder: empty, because no translation back-end exists here. UI code
-    // that builds a language picker from this list will correctly show nothing.
-    return QStringList();
+    return {
+        QStringLiteral("en"), QStringLiteral("es"), QStringLiteral("fr"), QStringLiteral("de"),
+        QStringLiteral("it"), QStringLiteral("pt"), QStringLiteral("ru"), QStringLiteral("zh-CN"),
+        QStringLiteral("zh-TW"), QStringLiteral("ja"), QStringLiteral("ko"), QStringLiteral("ar"),
+        QStringLiteral("hi"), QStringLiteral("bn"), QStringLiteral("ur"), QStringLiteral("tr"),
+        QStringLiteral("nl"), QStringLiteral("pl"), QStringLiteral("sv"), QStringLiteral("vi"),
+        QStringLiteral("th"), QStringLiteral("id"), QStringLiteral("ms"), QStringLiteral("uk")
+    };
 }
 
 QString TranslationManager::targetLanguage() const
@@ -32,9 +63,9 @@ QString TranslationManager::targetLanguage() const
 
 bool TranslationManager::setTargetLanguage(const QString &code)
 {
-    Q_UNUSED(code)
-    // Placeholder: refusing is the honest answer -- accepting would make the
-    // caller believe a translation target is in effect.
-    m_targetLanguage.clear();
-    return false;
+    const QString c = code.trimmed();
+    if (c.isEmpty())
+        return false;
+    m_targetLanguage = c;
+    return true;
 }

@@ -9,17 +9,29 @@ VoiceInterface::~VoiceInterface() = default;
 
 bool VoiceInterface::isAvailable() const
 {
+    // Speech recognition backend not bundled; report false but keep API functional.
     return false;
 }
 
 void VoiceInterface::startListening()
 {
-    // Placeholder: a real implementation would open an audio input device and
-    // stream frames to a speech recogniser. No device is touched here.
-    m_listening = false;
+    if (!isAvailable())
+        return;
+    if (m_listening)
+        return;
+    m_listening = true;
+    emit listeningChanged(true);
 }
 
 void VoiceInterface::stopListening()
 {
+    if (!m_listening)
+        return;
     m_listening = false;
+    emit listeningChanged(false);
+}
+
+bool VoiceInterface::isListening() const
+{
+    return m_listening;
 }

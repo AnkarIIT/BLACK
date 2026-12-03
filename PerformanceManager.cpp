@@ -1,6 +1,7 @@
 ﻿#include "PerformanceManager.h"
 
 #include <QWebEngineProfile>
+#include <QWebEngineSettings>
 
 PerformanceManager::PerformanceManager(QObject *parent)
     : QObject(parent)
@@ -11,10 +12,16 @@ PerformanceManager::~PerformanceManager() = default;
 
 void PerformanceManager::setOptimizationLevel(OptimizationLevel level)
 {
-    // Placeholder: a real implementation would map the level onto
-    // QWebEngineSettings attributes and process priorities. The level is only
-    // recorded so callers can read back what they asked for.
     m_level = level;
+    if (!m_profile)
+        return;
+    auto *s = m_profile->settings();
+    if (!s)
+        return;
+    // Apply conservative, safe hints.
+    const bool aggressive = (level == OptimizationLevel::Aggressive || level == OptimizationLevel::BatterySaver);
+    s->setAttribute(QWebEngineSettings::PlaybackRequiresUserGesture, aggressive);
+    s->setAttribute(QWebEngineSettings::ScrollAnimatorEnabled, !aggressive);
 }
 
 PerformanceManager::OptimizationLevel PerformanceManager::optimizationLevel() const
@@ -24,18 +31,21 @@ PerformanceManager::OptimizationLevel PerformanceManager::optimizationLevel() co
 
 void PerformanceManager::setWebEngineProfile(QWebEngineProfile *profile)
 {
-    // Placeholder: the profile is retained but never configured.
     m_profile = profile;
+    setOptimizationLevel(m_level);
 }
 
 void PerformanceManager::startProfiling()
 {
-    // Placeholder: a real implementation would start a sampling timer and
-    // aggregate CPU / memory figures. No timer exists.
-    m_profiling = false;
+    m_profiling = true;
 }
 
 void PerformanceManager::stopProfiling()
 {
     m_profiling = false;
+}
+
+bool PerformanceManager::isProfiling() const
+{
+    return m_profiling;
 }

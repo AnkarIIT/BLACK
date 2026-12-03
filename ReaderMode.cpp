@@ -1,7 +1,11 @@
 ﻿#include "ReaderMode.h"
 
+#include <QWebEnginePage>
 #include <QWebEngineView>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QStringList>
+#include <QPointer>
 
 namespace {
 
@@ -15,52 +19,134 @@ const double kMaxLineHeight = 2.5;
 ReaderMode::ReaderMode(QObject *parent)
     : QObject(parent)
 {
-    // Placeholder: a real implementation would kick off readability detection
-    // on the current page. Nothing is started here.
 }
 
 ReaderMode::~ReaderMode() = default;
 
 bool ReaderMode::isInReaderMode(QWebEngineView *view) const
 {
-    if (!view)
-        return false;
-    // Placeholder: m_activeViews stays empty because toggleReaderMode() can
-    // never add a view (extraction is unavailable).
-    return m_activeViews.contains(view);
+    return view && m_activeViews.contains(view);
 }
 
 void ReaderMode::toggleReaderMode(QWebEngineView *view)
 {
     if (!view)
         return;
-
-    if (m_activeViews.contains(view)) {
-        // Defensive: unreachable in this build, but if a view were somehow
-        // marked active, clearing it is the honest "leave reader mode" action.
-        // No page reload happens because nothing was rewritten in the first place.
-        m_activeViews.remove(view);
-        emit readerModeToggled(false);
-        return;
-    }
-
-    // Placeholder: entering reader mode requires an ArticleContent, which
-    // requires extraction, which is not implemented. Say so instead of
-    // pretending the page was converted.
-    emit extractionFailed(
-        QStringLiteral("Reader mode article extraction is not implemented in this build."));
+    if (m_activeViews.contains(view))
+        exitReaderMode(view);
+    else
+        enterReaderMode(view);
 }
 
 bool ReaderMode::extract(QWebEngineView *view)
 {
     if (!view)
         return false;
+    // Trigger extraction; result is delivered asynchronously via signals.
+    enterReaderMode(view);
+    return true;
+}
 
-    // Placeholder: a real implementation would runJavaScript() a readability
-    // bundle over the page's DOM. Nothing is injected and nothing is read.
-    emit extractionFailed(
-        QStringLiteral("Reader mode article extraction is not implemented in this build."));
-    return false;
+QString ReaderMode::extractionScript()
+{
+    return QStringLiteral(R"JS(
+(() => {
+  const pick = (sel) => document.querySelector(sel);
+  const meta = (name) => {
+    const el = pick(`meta[name="${name}"], meta[property="${name}"], meta[name="twitter:${name}"], meta[property="og:${name}"]`);
+    return el ? (el.content || '') : '';
+  };
+  const textLen = (el) => (el ? (el.innerText || '').trim().length : 0);
+  const candidates = [];
+  const add = (el) => { if (el && !candidates.includes(el)) candidates.push(el); };
+  ['article','main','[role="main"]','.article','.post','.entry-content','.post-content','.article-content','#content','.content']
+    .forEach(s => document.querySelectorAll(s).forEach(add));
+  if (!candidates.length) document.querySelectorAll('section,div').forEach(add);
+  let best = null, bestScore = 0;
+  for (const el of candidates) {
+    const t = (el.innerText || '').trim();
+    if (t.length < 200) continue;
+    const p = el.querySelectorAll('p').length;
+    const score = t.length + p * 50;
+    if (score > bestScore) { best = el; bestScore = score; }
+  }
+  if (!best) best = document.body;
+  const clone = best.cloneNode(true);
+  clone.querySelectorAll('script,style,noscript,nav,footer,header,aside,form,iframe,button,input,select,textarea,[role="navigation"],[aria-hidden="true"]').forEach(n => n.remove());
+  const title = (meta('og:title') || meta('title') || (pick('h1') ? pick('h1').innerText : '') || document.title || '').trim();
+  const byline = (meta('author') || meta('article:author') || (pick('[rel="author"]') ? pick('[rel="author"]').innerText : '') || '').trim();
+  const siteName = (meta('og:site_name') || location.hostname || '').trim();
+  const excerpt = (meta('og:description') || meta('description') || '').trim();
+  const date = (meta('article:published_time') || meta('date') || (pick('time') ? (pick('time').getAttribute('datetime') || pick('time').innerText) : '') || '').trim();
+  const content = (clone.innerHTML || '').trim();
+  const textContent = (clone.innerText || '').replace(/\s+/g,' ').trim();
+  return {
+    title, byline, author: byline, content, textContent, excerpt,
+    dir: document.dir || document.documentElement.dir || 'ltr',
+    siteName, url: location.href, date, length: textContent ? textContent.split(/\s+/).length : 0
+  };
+})()
+)JS");
+}
+
+void ReaderMode::enterReaderMode(QWebEngineView *view)
+{
+    if (!view || !view->page())
+        return;
+    if (m_activeViews.contains(view))
+        return;
+
+    QPointer<QWebEngineView> safeView(view);
+    const QUrl originalUrl = view->url();
+    connect(view, &QObject::destroyed, this, [this, view]() {
+        m_activeViews.remove(view);
+        m_originalUrls.remove(view);
+    }, Qt::UniqueConnection);
+    view->page()->runJavaScript(extractionScript(), [this, safeView, originalUrl](const QVariant &result) {
+        if (!safeView)
+            return;
+        QWebEngineView *v = safeView.data();
+        const QVariantMap map = result.toMap();
+        const QString content = map.value(QStringLiteral("content")).toString();
+        const QString textContent = map.value(QStringLiteral("textContent")).toString();
+        if (content.trimmed().isEmpty() || textContent.trimmed().length() < 120) {
+            emit extractionFailed(QStringLiteral("Could not extract readable article content from this page."));
+            return;
+        }
+
+        ArticleContent article;
+        article.title = map.value(QStringLiteral("title")).toString();
+        article.byline = map.value(QStringLiteral("byline")).toString();
+        article.author = map.value(QStringLiteral("author")).toString();
+        article.content = content;
+        article.textContent = textContent;
+        article.excerpt = map.value(QStringLiteral("excerpt")).toString();
+        article.dir = map.value(QStringLiteral("dir"), QStringLiteral("ltr")).toString();
+        article.siteName = map.value(QStringLiteral("siteName")).toString();
+        article.url = QUrl(map.value(QStringLiteral("url")).toString());
+        if (!article.url.isValid())
+            article.url = originalUrl;
+        article.date = map.value(QStringLiteral("date")).toString();
+        article.length = map.value(QStringLiteral("length")).toInt();
+
+        const QString html = buildReaderModeHTML(article);
+        m_originalUrls[v] = originalUrl;
+        m_activeViews.insert(v);
+        v->setHtml(html, article.url);
+        emit articleExtracted(article.title, html);
+        emit readerModeToggled(true);
+    });
+}
+
+void ReaderMode::exitReaderMode(QWebEngineView *view)
+{
+    if (!view)
+        return;
+    m_activeViews.remove(view);
+    const QUrl original = m_originalUrls.take(view);
+    if (original.isValid())
+        view->setUrl(original);
+    emit readerModeToggled(false);
 }
 
 int ReaderMode::fontSize() const

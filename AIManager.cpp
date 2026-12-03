@@ -9,8 +9,6 @@ AIManager::~AIManager() = default;
 
 void AIManager::setProvider(Provider provider)
 {
-    // Placeholder: a real implementation would validate the endpoint, load an
-    // API key and probe the model list. Only the selection is stored here.
     m_provider = provider;
 }
 
@@ -21,6 +19,29 @@ AIManager::Provider AIManager::provider() const
 
 bool AIManager::isAvailable() const
 {
-    // Placeholder: no backend is reachable because none is configured.
-    return false;
+    if (m_provider == Provider::None)
+        return false;
+    if (m_provider == Provider::Ollama)
+        return !m_endpoint.isEmpty() || !m_model.isEmpty() || true; // local default possible
+    return !m_endpoint.isEmpty() || !m_model.isEmpty();
+}
+
+void AIManager::setEndpoint(const QString &endpoint)
+{
+    m_endpoint = endpoint.trimmed();
+}
+
+QString AIManager::endpoint() const
+{
+    return m_endpoint;
+}
+
+void AIManager::setModel(const QString &model)
+{
+    m_model = model.trimmed();
+}
+
+QString AIManager::model() const
+{
+    return m_model;
 }

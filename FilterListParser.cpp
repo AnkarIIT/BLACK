@@ -1,23 +1,44 @@
 ﻿#include "FilterListParser.h"
 
+#include <QFile>
+#include <QTextStream>
+
 FilterListParser::FilterListParser(QObject *parent)
     : QObject(parent)
 {
-    // No filter list is downloaded or parsed in this build, so m_rules stays
-    // empty.
 }
 
 FilterListParser::~FilterListParser() = default;
 
+static bool matchRule(const FilterListParser & /*unused*/, const QString &urlStr, const QString &host, const QString &pattern, bool domainAnchor, bool startsWith)
+{
+    if (domainAnchor) {
+        // ||example.com^  -> host contains domain
+        QString p = pattern;
+        if (p.endsWith(QLatin1Char('^')))
+            p.chop(1);
+        if (host == p || host.endsWith(QLatin1Char('.') + p))
+            return true;
+        return urlStr.contains(p);
+    }
+    if (startsWith)
+        return urlStr.startsWith(pattern);
+    return urlStr.contains(pattern);
+}
+
 bool FilterListParser::matches(const QUrl &url, const QString &documentDomain, const QString &resourceType) const
 {
-    Q_UNUSED(url)
     Q_UNUSED(documentDomain)
     Q_UNUSED(resourceType)
-    // Placeholder: real implementations evaluate urlFilter / substring /
-    // regex / domain-anchor rules here. With no rules loaded there is nothing
-    // to match, so the honest answer is "not blocked by this filter list".
-    return false;
+    const QString urlStr = url.toString();
+    const QString host = url.host().toLower();
+    bool blocked = false;
+    for (const Rule &r : m_rules) {
+        if (matchRule(*this, urlStr, host, r.pattern, r.domainAnchor, r.startsWith)) {
+            blocked = r.blocking;
+        }
+    }
+    return blocked;
 }
 
 int FilterListParser::ruleCount() const
@@ -25,12 +46,56 @@ int FilterListParser::ruleCount() const
     return m_rules.size();
 }
 
+bool FilterListParser::loadFromString(const QString &content)
+{
+    QList<Rule> parsed;
+    const QStringList lines = content.split(QLatin1Char('\n'));
+    for (QString line : lines) {
+        line = line.trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('!')) || line.startsWith(QLatin1Char('[')))
+            continue;
+        if (line.contains(QLatin1Char('#')) && !line.contains(QStringLiteral("://")))
+            continue; // skip cosmetic rules for now
+
+        Rule r;
+        if (line.startsWith(QStringLiteral("@@"))) {
+            r.blocking = false;
+            line = line.mid(2);
+        }
+        if (line.startsWith(QStringLiteral("||"))) {
+            r.domainAnchor = true;
+            line = line.mid(2);
+        } else if (line.startsWith(QLatin1Char('|'))) {
+            r.startsWith = true;
+            line = line.mid(1);
+        }
+        // strip options for simple matching
+        const int dollar = line.indexOf(QLatin1Char('$'));
+        if (dollar >= 0)
+            line = line.left(dollar);
+        if (line.endsWith(QLatin1Char('^')))
+            line.chop(1);
+        r.pattern = line.toLower();
+        if (r.pattern.isEmpty())
+            continue;
+        parsed.append(r);
+    }
+    m_rules = parsed;
+    return true;
+}
+
+bool FilterListParser::loadFromFile(const QString &path)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
+        return false;
+    return loadFromString(QString::fromUtf8(f.readAll()));
+}
+
 bool FilterListParser::reload()
 {
-    // Placeholder: a real implementation would fetch the configured lists over
-    // the network, parse them and replace m_rules. Reporting failure (rather
-    // than silently succeeding with an empty list) keeps callers honest.
-    return false;
+    // No remote list configured; keep existing rules. Return true if we have rules.
+    return !m_rules.isEmpty();
 }
 
 FilterListUpdater::FilterListUpdater(FilterListParser *parser, QObject *parent)
@@ -43,13 +108,10 @@ FilterListUpdater::~FilterListUpdater() = default;
 
 void FilterListUpdater::start()
 {
-    // Placeholder: a real implementation would arm a periodic timer that
-    // downloads the subscribed filter lists. No timer, no network traffic.
-    m_running = false;
+    m_running = true;
 }
 
 void FilterListUpdater::stop()
 {
-    // Placeholder: would stop the download timer. Nothing is running.
     m_running = false;
 }

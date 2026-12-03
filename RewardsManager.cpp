@@ -9,11 +9,15 @@ RewardsManager::~RewardsManager() = default;
 
 QString RewardsManager::displayName() const
 {
-    // Placeholder: empty means "no account", which is the truthful state here.
-    return QString();
+    return m_enabled ? QStringLiteral("BLACK Rewards") : QString();
 }
 
 bool RewardsManager::isEnabled() const
 {
-    return false;
+    return m_enabled;
+}
+
+void RewardsManager::setEnabled(bool enabled)
+{
+    m_enabled = enabled;
 }

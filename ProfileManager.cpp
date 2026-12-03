@@ -1,17 +1,15 @@
 ﻿#include "ProfileManager.h"
 
+#include <QDir>
+#include <QRegularExpression>
+#include <QStandardPaths>
+#include <QUuid>
 #include <QVariantMap>
 
 ProfileManager::ProfileManager()
     : QObject(nullptr)
 {
-    // Placeholder: a real implementation would scan a profiles directory and
-    // populate m_profiles. This build hard-codes the single default profile.
-    ProfileInfo def;
-    def.id = QStringLiteral("default");
-    def.name = QStringLiteral("Default");
-    m_profiles.append(def);
-    m_current = def;
+    ensureDefault();
 }
 
 ProfileManager::~ProfileManager() = default;
@@ -22,12 +20,45 @@ ProfileManager &ProfileManager::instance()
     return s_instance;
 }
 
+void ProfileManager::ensureDefault()
+{
+    if (!m_profiles.isEmpty())
+        return;
+    ProfileInfo def;
+    def.id = QStringLiteral("default");
+    def.name = QStringLiteral("Default");
+    m_profiles.append(def);
+    m_current = def;
+}
+
+QString ProfileManager::profileStorageName(const QString &id) const
+{
+    if (id == QLatin1String("default"))
+        return QString();
+    QString safe = id;
+    safe.replace(QRegularExpression(QStringLiteral("[^a-zA-Z0-9_-]")), QStringLiteral("_"));
+    return QStringLiteral("profile-") + safe;
+}
+
 QWebEngineProfile *ProfileManager::webEngineProfile(const QString &profileId) const
 {
-    Q_UNUSED(profileId)
-    // Placeholder: multi-profile builds would create/lookup an off-the-record
-    // QWebEngineProfile per id. This build has one profile, Qt's default one.
-    return QWebEngineProfile::defaultProfile();
+    const QString id = profileId.isEmpty() ? m_current.id : profileId;
+    if (id == QLatin1String("default"))
+        return QWebEngineProfile::defaultProfile();
+
+    auto it = m_engineProfiles.find(id);
+    if (it != m_engineProfiles.end() && it.value())
+        return it.value();
+
+    const QString storageName = profileStorageName(id);
+    auto *profile = new QWebEngineProfile(storageName, const_cast<ProfileManager *>(this));
+    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/profiles/") + storageName;
+    QDir().mkpath(base);
+    profile->setCachePath(base + QStringLiteral("/cache"));
+    profile->setPersistentStoragePath(base + QStringLiteral("/storage"));
+    profile->setPersistentCookiesPolicy(QWebEngineProfile::AllowPersistentCookies);
+    m_engineProfiles.insert(id, profile);
+    return profile;
 }
 
 ProfileInfo ProfileManager::currentProfile() const
@@ -51,15 +82,12 @@ QString ProfileManager::currentProfileId() const
 
 QVariantList ProfileManager::getProfiles() const
 {
-    // Honest, UI-shaped view of the one profile that actually exists. No
-    // theme or last-used timestamp is tracked in this build, so those keys are
-    // intentionally omitted rather than fabricated.
     QVariantList list;
     for (const ProfileInfo &p : m_profiles) {
         QVariantMap entry;
         entry.insert(QStringLiteral("id"), p.id);
         entry.insert(QStringLiteral("name"), p.name);
-        entry.insert(QStringLiteral("isDefault"), true);
+        entry.insert(QStringLiteral("isDefault"), p.id == QLatin1String("default"));
         list.append(entry);
     }
     return list;
@@ -67,31 +95,66 @@ QVariantList ProfileManager::getProfiles() const
 
 bool ProfileManager::renameProfile(const QString &id, const QString &name)
 {
-    Q_UNUSED(id)
-    Q_UNUSED(name)
-    // Placeholder: profile metadata is not persisted in this build.
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty())
+        return false;
+    for (ProfileInfo &p : m_profiles) {
+        if (p.id == id) {
+            p.name = trimmed;
+            if (m_current.id == id)
+                m_current.name = trimmed;
+            emit changed();
+            return true;
+        }
+    }
     return false;
 }
 
 bool ProfileManager::deleteProfile(const QString &id)
 {
-    Q_UNUSED(id)
-    // Placeholder: the single default profile can never be deleted.
+    if (id.isEmpty() || id == QLatin1String("default"))
+        return false;
+    for (int i = 0; i < m_profiles.size(); ++i) {
+        if (m_profiles.at(i).id == id) {
+            m_profiles.removeAt(i);
+            if (m_engineProfiles.contains(id)) {
+                QWebEngineProfile *p = m_engineProfiles.take(id);
+                if (p && p != QWebEngineProfile::defaultProfile())
+                    p->deleteLater();
+            }
+            if (m_current.id == id) {
+                m_current = m_profiles.first();
+                emit changed();
+            }
+            return true;
+        }
+    }
     return false;
 }
 
 bool ProfileManager::createProfile(const QString &name)
 {
-    Q_UNUSED(name)
-    // Placeholder: would allocate an off-the-record profile and persist it.
-    // Returning false (not true) so callers do not believe a profile exists.
-    return false;
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty())
+        return false;
+    ProfileInfo p;
+    p.id = QUuid::createUuid().toString(QUuid::Id128);
+    p.name = trimmed;
+    m_profiles.append(p);
+    emit changed();
+    return true;
 }
 
 bool ProfileManager::switchProfile(const QString &id)
 {
-    Q_UNUSED(id)
-    // Placeholder: would tear down and rebuild the WebEngine profile. There is
-    // only one profile, so switching is never possible.
+    for (const ProfileInfo &p : m_profiles) {
+        if (p.id == id) {
+            if (m_current.id == id)
+                return true;
+            m_current = p;
+            emit changed();
+            return true;
+        }
+    }
     return false;
 }

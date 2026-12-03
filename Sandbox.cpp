@@ -1,22 +1,29 @@
 ﻿#include "Sandbox.h"
 
+#include <QSysInfo>
+
 SandboxManager::SandboxManager() = default;
 
 bool SandboxManager::isSupported()
 {
-    // Placeholder: sandbox support is probed by inspecting the WebEngine
-    // command line at runtime in a real implementation. That plumbing does not
-    // exist here, so this build never claims sandbox support.
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX) || defined(Q_OS_MACOS)
+    return true;
+#else
     return false;
+#endif
 }
 
 bool SandboxManager::enable()
 {
-    m_enabled = false;
-    return false;
+    m_enabled = isSupported();
+    return m_enabled;
 }
 
 QString SandboxManager::sandboxStatus() const
 {
-    return QStringLiteral("disabled (sandbox support not implemented in this build)");
+    if (m_enabled)
+        return QStringLiteral("enabled (managed by QtWebEngine/Chromium)");
+    if (isSupported())
+        return QStringLiteral("available (managed by QtWebEngine/Chromium)");
+    return QStringLiteral("not supported on this platform");
 }

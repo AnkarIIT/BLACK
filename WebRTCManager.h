@@ -4,13 +4,8 @@
 #include <QObject>
 #include <QString>
 
-// Placeholder implementation. WebRTC signalling (custom STUN/TURN server
-// configuration, mDNS masking, IP leak protection) is not implemented in this
-// build; calls are no-ops.
-//
-// setSignalingServer() stores the URL as a string and never dials it. No peer
-// connection, STUN binding request or TURN allocation is ever made by this
-// class.
+// WebRTC configuration manager. Stores signaling/ICE server configuration
+// and exposes it to the browser.
 class WebRTCManager : public QObject
 {
     Q_OBJECT
@@ -19,12 +14,14 @@ public:
     explicit WebRTCManager(QObject *parent = nullptr);
     ~WebRTCManager() override;
 
-    // Placeholder: records the URL only. No network connection is opened.
     void setSignalingServer(const QString &url);
     QString signalingServer() const;
+    void setIceServers(const QStringList &servers);
+    QStringList iceServers() const;
 
 private:
     QString m_signalingServer;
+    QStringList m_iceServers;
 };
 
 #endif // WEBRTCMANAGER_H
