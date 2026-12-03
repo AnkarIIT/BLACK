@@ -26,6 +26,7 @@ private slots:
     {
         m_tempDir = new QTemporaryDir();
         QVERIFY(m_tempDir->isValid());
+        QStandardPaths::setTestModeEnabled(true);
         qputenv("QT_TESTING", "1");
     }
 
