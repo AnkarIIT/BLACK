@@ -134,7 +134,7 @@ public:
         entry.id = query.value("id").toLongLong();
         entry.title = query.value("title").toString();
         entry.url = query.value("url").toString();
-        entry.normalizedUrl = query.value("normalized_url").toString();
+        entry.normalizedUrlValue = query.value("normalized_url").toString();
         entry.visitCount = query.value("visit_count").toInt();
         entry.typedCount = query.value("typed_count").toInt();
         entry.visitTime = query.value("last_visit_time").toLongLong();
@@ -147,7 +147,7 @@ public:
         
         // Extract domain from URL
         QUrl url(query.value("url").toString());
-        entry.normalizedUrl = query.value("normalized_url").toString();
+        entry.normalizedUrlValue = query.value("normalized_url").toString();
         
         return entry;
     }
