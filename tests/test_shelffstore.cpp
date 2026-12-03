@@ -3,6 +3,7 @@
 #include "../ShelfStore.h"
 #include <QTemporaryDir>
 #include <QStandardPaths>
+#include "TestDataIsolation.h"
 
 class TestShelfStore : public QObject
 {
@@ -17,7 +18,7 @@ private slots:
     {
         m_tempDir = new QTemporaryDir();
         QVERIFY(m_tempDir->isValid());
-        QStandardPaths::setTestModeEnabled(true);
+        QVERIFY(resetTestDataDirectory());
     }
 
     void cleanupTestCase()

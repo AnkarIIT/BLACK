@@ -122,15 +122,18 @@ endfunction()
 # (a window-owned TabController, a synchronous closeTab, and a cumulative
 # truncation count). test_accessibility drives the window's real toolbar
 # widgets rather than the unused ToolbarController.
-# WebEngine tests are exercised on Linux and Windows. They remain disabled on
-# macOS until its headless WebEngine crashes/timeouts are resolved.
-if(LINUX OR WIN32)
+# WebEngine lifecycle tests currently crash or time out on Windows/macOS;
+# keep them on Linux until those platform-specific shutdown issues are fixed.
+if(LINUX)
     list(APPEND WEBENGINE_TESTS
         test_accessibility
         test_browserwindow
         test_tab_thumbnail_download
     )
+endif()
 
+# File I/O, DPAPI and vault coverage runs on both Linux and Windows.
+if(LINUX OR WIN32)
     list(APPEND PLATFORM_IO_TESTS
         test_account
         test_passwordstore

@@ -4,6 +4,7 @@
 #include "../VaultCrypto.h"
 #include <QTemporaryDir>
 #include <QStandardPaths>
+#include "TestDataIsolation.h"
 
 class TestPasswordStore : public QObject
 {
@@ -18,7 +19,7 @@ private slots:
     {
         m_tempDir = new QTemporaryDir();
         QVERIFY(m_tempDir->isValid());
-        QStandardPaths::setTestModeEnabled(true);
+        QVERIFY(resetTestDataDirectory());
         qputenv("QT_TESTING", "1");
     }
 
@@ -117,7 +118,7 @@ private slots:
     void testNeverSaveList()
     {
         QString host = "neversave.example.com";
-        
+        m_store->setNeverSave(host, false); // isolate from earlier runs
         QVERIFY(!m_store->isNeverSave(host));
         
         m_store->setNeverSave(host, true);

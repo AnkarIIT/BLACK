@@ -2,6 +2,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QStandardPaths>
+#include "TestDataIsolation.h"
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -22,7 +23,7 @@ private slots:
     {
         m_tempDir = new QTemporaryDir();
         QVERIFY(m_tempDir->isValid());
-        QStandardPaths::setTestModeEnabled(true);
+        QVERIFY(resetTestDataDirectory());
         qputenv("QT_TESTING", "1");
     }
 

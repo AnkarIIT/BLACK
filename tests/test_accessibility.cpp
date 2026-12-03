@@ -1,6 +1,7 @@
 ﻿#include <QtTest>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include "TestDataIsolation.h"
 #include <QWebEngineView>
 #include <QAccessible>
 #include <QToolButton>
@@ -26,7 +27,7 @@ private slots:
     {
         m_tempDir = new QTemporaryDir();
         QVERIFY(m_tempDir->isValid());
-        QStandardPaths::setTestModeEnabled(true);
+        QVERIFY(resetTestDataDirectory());
         qputenv("QT_TESTING", "1");
     }
 

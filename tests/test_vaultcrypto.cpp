@@ -4,6 +4,7 @@
 #include "../OSPaths.h"
 #include <QTemporaryDir>
 #include <QStandardPaths>
+#include "TestDataIsolation.h"
 
 class TestVaultCrypto : public QObject
 {
@@ -12,7 +13,7 @@ class TestVaultCrypto : public QObject
 private slots:
     void initTestCase()
     {
-        QStandardPaths::setTestModeEnabled(true);
+        QVERIFY(resetTestDataDirectory());
     }
 
     void cleanupTestCase()
