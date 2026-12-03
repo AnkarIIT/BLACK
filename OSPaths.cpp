@@ -13,6 +13,7 @@
 
 #if defined(Q_OS_WIN)
 #include <windows.h>
+#include <io.h>
 #else
 #include <fcntl.h>
 #include <unistd.h>
@@ -141,7 +142,9 @@ bool OSPaths::writeFileAtomic(const QString &filePath, const QByteArray &data,
     }
 
 #if defined(Q_OS_WIN)
-    if (!FlushFileBuffers(reinterpret_cast<HANDLE>(tmp.handle()))) {
+    // QFileDevice::handle() is a CRT file descriptor, not a Win32 HANDLE.
+    const intptr_t osHandle = _get_osfhandle(tmp.handle());
+    if (osHandle == -1 || !FlushFileBuffers(reinterpret_cast<HANDLE>(osHandle))) {
         tmp.close();
         QFile::remove(tmpPath);
         return false;
