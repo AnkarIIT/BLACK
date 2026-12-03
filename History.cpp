@@ -2,8 +2,9 @@
 #include "ShelfStore.h"
 #include <QUrl>
 #include <QDateTime>
+#include <QLocale>
 
-static QString HistoryEntry::normalizedUrl(const QString& url)
+QString HistoryEntry::normalizedUrl(const QString& url)
 {
     return ShelfStore::normalizedUrl(url);
 }
@@ -36,7 +37,7 @@ QString HistoryEntry::timeAgo() const
     } else {
         QDateTime dt;
         dt.setMSecsSinceEpoch(visitTime);
-        return dt.toString(QLocale::ShortFormat);
+        return QLocale::system().toString(dt.date(), QLocale::ShortFormat);
     }
 }
 
