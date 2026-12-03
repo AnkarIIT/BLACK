@@ -55,6 +55,12 @@ endforeach()
 
 add_library(black_testlib STATIC ${BLACK_TESTLIB_SOURCES})
 
+# BrowserWindow tests load the same qrc:/ internal pages as the application.
+qt_add_resources(black_testlib "resources" PREFIX "/"
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}/.."
+    FILES ${BLACK_RESOURCE_FILES}
+)
+
 target_link_libraries(black_testlib PUBLIC
     Qt6::Core
     Qt6::Gui
@@ -110,16 +116,15 @@ endfunction()
 # (a window-owned TabController, a synchronous closeTab, and a cumulative
 # truncation count). test_accessibility drives the window's real toolbar
 # widgets rather than the unused ToolbarController.
-# WebEngine tests that are platform-sensitive (pass on Linux, timeout/SEGFAULT on macOS/Windows)
-if(LINUX)
+# WebEngine tests are exercised on Linux and Windows. They remain disabled on
+# macOS until its headless WebEngine crashes/timeouts are resolved.
+if(LINUX OR WIN32)
     list(APPEND WEBENGINE_TESTS
         test_accessibility
+        test_browserwindow
         test_tab_thumbnail_download
     )
-endif()
 
-# Tests with platform-specific file I/O/encryption issues (pass on Linux, fail on Windows/macOS)
-if(LINUX)
     list(APPEND PLATFORM_IO_TESTS
         test_account
         test_passwordstore
@@ -131,7 +136,9 @@ endif()
 foreach(t
     test_downloadmanager
     test_extensionmanager
+    test_history
     test_oauthmanager
+    test_ospaths
     test_permissionsbridge
     test_readermode
     test_safebrowsing
