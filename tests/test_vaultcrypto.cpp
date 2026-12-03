@@ -12,7 +12,7 @@ class TestVaultCrypto : public QObject
 private slots:
     void initTestCase()
     {
-        // Set up test environment
+        QStandardPaths::setTestModeEnabled(true);
     }
 
     void cleanupTestCase()
