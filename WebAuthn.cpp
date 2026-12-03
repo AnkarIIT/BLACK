@@ -2,7 +2,11 @@
 
 #include <QWebEnginePage>
 #include <QWebEngineProfile>
+#include <QtGlobal>
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
 #include <QWebEngineWebAuthUxRequest>
+#endif
 
 WebAuthnManager::WebAuthnManager(QObject *parent)
     : QObject(parent)
@@ -18,6 +22,7 @@ void WebAuthnManager::registerPage(QWebEnginePage *page)
     if (!m_pages.contains(page))
         m_pages.append(page);
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
     connect(page, &QWebEnginePage::webAuthUxRequested, this, [page](QWebEngineWebAuthUxRequest *request) {
         if (!request)
             return;
@@ -25,6 +30,7 @@ void WebAuthnManager::registerPage(QWebEnginePage *page)
         // This prevents UI hangs and makes the API surface functional.
         request->cancel();
     });
+#endif
 }
 
 void WebAuthnManager::unregisterPage(QWebEnginePage *page)
@@ -36,12 +42,18 @@ void WebAuthnManager::unregisterPage(QWebEnginePage *page)
 
 bool WebAuthnManager::isSupported() const
 {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
     return true; // QtWebEngine provides WebAuth UX request plumbing
+#else
+    return false;
+#endif
 }
 
 bool WebAuthnManager::isPlatformAuthenticatorAvailable() const
 {
-#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
+#if QT_VERSION < QT_VERSION_CHECK(6, 7, 0)
+    return false;
+#elif defined(Q_OS_WIN) || defined(Q_OS_MACOS)
     return true;
 #else
     return false;
